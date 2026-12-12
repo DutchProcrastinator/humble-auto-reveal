@@ -2,6 +2,7 @@
 // @name         Humble Bundle - Auto Reveal Key
 // @namespace    http://tampermonkey.net/
 // @version      1.1
+// @license      GPL-3.0-or-later
 // @description  Automatically clicks the "Reveal" button on Humble Bundle library key pages.
 // @match        https://www.humblebundle.com/home/library/content/*
 // @match        https://www.humblebundle.com/home/library*
