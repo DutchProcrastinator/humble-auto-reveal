@@ -6,6 +6,8 @@
 // @match        https://www.humblebundle.com/home/library/content/*
 // @match        https://www.humblebundle.com/home/library*
 // @grant        none
+// @updateURL    https://raw.githubusercontent.com/DutchProcrastinator/humble-auto-reveal/main/humble-auto-reveal.user.js
+// @downloadURL  https://raw.githubusercontent.com/DutchProcrastinator/humble-auto-reveal/main/humble-auto-reveal.user.js
 // ==/UserScript==
 
 (function () {
