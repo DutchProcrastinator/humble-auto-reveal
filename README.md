@@ -27,4 +27,4 @@ Revealing can't be undone: a revealed key can no longer be sent as a Humble gift
 
 ## License
 
-GPL-3.0
+GPL-3.0-or-later
