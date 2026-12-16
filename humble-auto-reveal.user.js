@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Humble Bundle - Auto Reveal Key
 // @namespace    http://tampermonkey.net/
-// @version      2.0.1
+// @version      2.1.0
 // @license      GPL-3.0-or-later
 // @description  Reveals all not-yet-revealed keys in your Humble Bundle library in one go and gives you a list to copy.
 // @match        https://www.humblebundle.com/*
@@ -19,6 +19,7 @@
     const ROWS = `main a[href^="${CONTENT}"]`;
     const DELAY_MS = 1500; // pause between games
     const MAX_FAILS_IN_A_ROW = 3;
+    const EMPTY_MS = 8000; // how long a loaded library page must stay without games to count as empty
     const STORE = 'tm-humble-reveal-results';
     const AUTO = 'tm-humble-reveal-auto';
 
@@ -40,7 +41,7 @@
     // reliable than the "Please reveal your key" banner, which Humble only
     // shows for keys that have an expiry date.
     function rowRecord(link) {
-        const id = link.getAttribute('href').split('/').pop().split('?')[0];
+        const id = rowId(link);
         const fiberKey = Object.keys(link).find((k) => k.startsWith('__reactFiber$'));
         let fiber = fiberKey && link[fiberKey];
         for (let hops = 0; fiber && hops < 12; hops++, fiber = fiber.return) {
@@ -53,10 +54,13 @@
         return null;
     }
 
+    const rowId = (link) => link.getAttribute('href').split('/').pop().split('?')[0];
+    const idsIn = (doc) => [...doc.querySelectorAll(ROWS)].map(rowId);
+
     function unrevealedIn(doc) {
         const found = [];
         for (const link of doc.querySelectorAll(ROWS)) {
-            const id = link.getAttribute('href').split('/').pop().split('?')[0];
+            const id = rowId(link);
             const rec = rowRecord(link);
             if (rec) {
                 if (rec.redeemedAt || rec.redemptionData.keyFormatted) continue;
@@ -117,15 +121,27 @@
             .filter((b) => b.textContent.trim() === 'Reveal');
     }
 
+    // Returns all game ids on a library page plus the unrevealed games among them.
+    // No ids means the page loaded fine but is empty, so it is past the last page.
     async function scanPage(page) {
         return withFrame(`${LIBRARY}?page=${page}`, async (doc) => {
+            let emptySince = 0;
             const ready = await waitFor(() => {
                 const link = doc()?.querySelector(ROWS);
-                return link && isHydrated(link);
+                if (link) return isHydrated(link) && 'rows';
+                // Only call a page empty once it has finished loading and stays without games.
+                const main = doc()?.querySelector('main');
+                const loaded = main && doc().readyState === 'complete'
+                    && doc().location.pathname.replace(/\/$/, '') === LIBRARY
+                    && [main, ...main.querySelectorAll('*')].some(isHydrated);
+                if (!loaded) { emptySince = 0; return null; }
+                emptySince ||= Date.now();
+                return Date.now() - emptySince >= EMPTY_MS && 'empty';
             }, 30000);
             if (!ready) throw new Error(`page ${page} did not load`);
+            if (ready === 'empty') return { ids: [], games: [] };
             await sleep(500);
-            return unrevealedIn(doc());
+            return { ids: idsIn(doc()), games: unrevealedIn(doc()) };
         });
     }
 
@@ -216,6 +232,7 @@
         const list = h('div', { className: 'list' });
         const allBtn = h('button', { className: 'alt', textContent: 'All / none' });
         const moreBtn = h('button', { className: 'alt', textContent: 'Scan 5 more pages' });
+        const scanAllBtn = h('button', { className: 'alt', textContent: 'Scan all pages' });
         const goBtn = h('button');
         const stopBtn = h('button', { className: 'alt', textContent: 'Stop', hidden: true });
         const askText = h('div');
@@ -233,13 +250,14 @@
         const panel = h('div', { className: 'panel', hidden: true },
             h('div', { className: 'head' }, h('b', { textContent: 'Unrevealed keys' }), closeBtn),
             status, list,
-            h('div', { className: 'bar' }, goBtn, stopBtn, allBtn, moreBtn),
+            h('div', { className: 'bar' }, goBtn, stopBtn, allBtn, moreBtn, scanAllBtn),
             ask, errors, results,
             h('label', {}, autoBox, h('small', { textContent: ' Also reveal automatically when I open a single game’s page' })));
         root.append(h('style', { textContent: CSS }), openBtn, panel);
 
         let games = [];
         const picked = new Set();
+        let seen = new Set(); // ids of all games on the scanned pages, to notice the end of the library
         let lastPage = 1;
         let busy = false;
         let stopping = false;
@@ -260,7 +278,7 @@
             list.hidden = !games.length;
             goBtn.textContent = `Reveal ${picked.size} key${picked.size === 1 ? '' : 's'}`;
             goBtn.disabled = busy || !picked.size;
-            allBtn.disabled = moreBtn.disabled = clearBtn.disabled = busy;
+            allBtn.disabled = moreBtn.disabled = scanAllBtn.disabled = clearBtn.disabled = busy;
             stopBtn.hidden = !busy;
             output.value = asText();
             results.hidden = !output.value;
@@ -336,6 +354,7 @@
             picked.clear();
             errors.replaceChildren();
             lastPage = parseInt(new URLSearchParams(location.search).get('page'), 10) || 1;
+            seen = new Set(idsIn(document));
             addGames(unrevealedIn(document));
             status.textContent = summary();
             render();
@@ -352,21 +371,41 @@
             render();
         });
 
-        moreBtn.addEventListener('click', async () => {
+        // Scans the pages after lastPage, until the limit, Stop, or the end of the library.
+        async function scan(limit) {
             setBusy(true);
             let note = '';
             try {
-                for (let i = 0; i < 5 && !stopping; i++) {
-                    status.textContent = `Scanning page ${lastPage + 1}…`;
-                    addGames(await scanPage(lastPage + 1));
-                    lastPage++;
+                for (let i = 0; i < limit && !stopping; i++) {
+                    const page = lastPage + 1;
+                    status.textContent = `Scanning page ${page}… ${games.length} unrevealed found so far.`;
+                    const { ids, games: found } = await scanPage(page);
+                    if (!ids.length && page === 1) throw new Error('page 1 shows no games');
+                    // Past the last page, a site may show nothing or repeat a page.
+                    if (ids.every((id) => seen.has(id))) {
+                        note = ' That was the last page.';
+                        break;
+                    }
+                    ids.forEach((id) => seen.add(id));
+                    addGames(found);
+                    lastPage = page;
                     render();
                 }
+                if (stopping && !note) note = ' Stopped before the end.';
             } catch (e) {
-                note = ` Stopped: ${e.message}.`;
+                note = ` Stopped early, not all pages were scanned: ${e.message}.`;
             }
             status.textContent = summary() + note;
             setBusy(false);
+        }
+
+        moreBtn.addEventListener('click', () => scan(5));
+
+        // Always from page 1, because the panel may have been opened on a later page.
+        scanAllBtn.addEventListener('click', () => {
+            seen = new Set();
+            lastPage = 0;
+            scan(Infinity);
         });
 
         stopBtn.addEventListener('click', () => {

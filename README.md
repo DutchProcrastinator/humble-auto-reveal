@@ -5,7 +5,7 @@ A Tampermonkey userscript that reveals all **not-yet-revealed** keys in your Hum
 ## Usage
 
 1. Open [your library](https://www.humblebundle.com/home/library) and click **Reveal all keys** (bottom right).
-2. The panel lists the unrevealed games on the current page. Untick anything you want to keep as a gift. **Scan 5 more pages** also looks at older purchases.
+2. The panel lists the unrevealed games on the current page. Untick anything you want to keep as a gift. **Scan 5 more pages** also looks at older purchases, and **Scan all pages** goes through your whole library from page 1. Scanning never reveals anything, and **Stop** keeps what was found so far.
 3. Click **Reveal N keys** and confirm. Keep the tab open while it runs.
 4. The list (`Game – KEY`) is copied when it finishes, if your browser allows that without a click; otherwise click **Copy list**. You can also copy only the keys or save a CSV.
 
