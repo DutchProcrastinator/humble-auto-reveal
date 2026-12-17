@@ -2,6 +2,9 @@
 
 Single-file Tampermonkey userscript (`humble-auto-reveal.user.js`) for the Humble Bundle library redesign of late 2026. No build step, no dependencies.
 
+## Cold start
+- Read `HANDOFF.md`, `TASKS.md` and `DECISIONS.md` before exploring or editing.
+
 ## Commands
 - Syntax check: `node --check humble-auto-reveal.user.js`
 - There is no test suite. Test UI changes on a local fake page served at `/home/library`, never by revealing real keys.
@@ -10,6 +13,7 @@ Single-file Tampermonkey userscript (`humble-auto-reveal.user.js`) for the Humbl
 - Bump `@version` on every script change. Pushing to `main` publishes it: `@updateURL`/`@downloadURL` point there.
 - Revealing a key can't be undone. Never reveal without the user's confirmation in the panel; auto-reveal on a game's page stays off by default.
 - Keep `@grant none`: the script reads React's internal properties on page elements, which a sandbox may hide.
+- `@icon` uses Google's favicon service for humblebundle.com.
 - License: GPL-3.0-or-later.
 
 ## How it works
