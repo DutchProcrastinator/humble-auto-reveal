@@ -1,7 +1,8 @@
 // ==UserScript==
 // @name         Humble Bundle - Auto Reveal Key
 // @namespace    http://tampermonkey.net/
-// @version      2.1.0
+// @version      2.1.1
+// @icon         https://www.google.com/s2/favicons?sz=64&domain=humblebundle.com
 // @license      GPL-3.0-or-later
 // @description  Reveals all not-yet-revealed keys in your Humble Bundle library in one go and gives you a list to copy.
 // @match        https://www.humblebundle.com/*
