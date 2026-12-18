@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Humble Bundle - Auto Reveal Key
 // @namespace    http://tampermonkey.net/
-// @version      2.1.1
+// @version      2.1.2
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=humblebundle.com
 // @license      GPL-3.0-or-later
 // @description  Reveals all not-yet-revealed keys in your Humble Bundle library in one go and gives you a list to copy.
@@ -24,6 +24,7 @@
     const STORE = 'tm-humble-reveal-results';
     const AUTO = 'tm-humble-reveal-auto';
 
+    const log = (...args) => console.log('[humble-auto-reveal]', ...args);
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     async function waitFor(fn, timeout, step = 250) {
@@ -347,7 +348,7 @@
             if (!await copy(text, btn)) status.textContent = 'Your browser blocked copying. The text is selected: press Ctrl+C.';
         }
 
-        openBtn.addEventListener('click', () => {
+        openBtn.addEventListener('click', async () => {
             openBtn.hidden = true;
             panel.hidden = false;
             if (busy) return;
@@ -355,10 +356,23 @@
             picked.clear();
             errors.replaceChildren();
             lastPage = parseInt(new URLSearchParams(location.search).get('page'), 10) || 1;
+            setBusy(true);
+            status.textContent = 'Reading this page…';
+            // Right after a page load the rows may be missing or not hydrated yet,
+            // and counting then finds no unrevealed keys.
+            const ready = await waitFor(() => {
+                const rows = [...document.querySelectorAll(ROWS)];
+                return rows.length && rows.every(isHydrated);
+            }, 15000);
+            if (ready) await sleep(500); // let any remaining rows render
             seen = new Set(idsIn(document));
-            addGames(unrevealedIn(document));
-            status.textContent = summary();
-            render();
+            const found = unrevealedIn(document);
+            const rows = [...document.querySelectorAll(ROWS)];
+            log(`page ${lastPage}: ${rows.length} rows, ${rows.filter(isHydrated).length} hydrated,`
+                + ` ${rows.filter((r) => rowRecord(r)).length} with key record, ${found.length} unrevealed`);
+            addGames(found);
+            setBusy(false);
+            status.textContent = summary() + (ready ? '' : ' This page may not have finished loading; close and reopen the panel to count again.');
         });
 
         closeBtn.addEventListener('click', () => {
@@ -381,6 +395,7 @@
                     const page = lastPage + 1;
                     status.textContent = `Scanning page ${page}… ${games.length} unrevealed found so far.`;
                     const { ids, games: found } = await scanPage(page);
+                    log(`page ${page}: ${ids.length} games, ${found.length} unrevealed`);
                     if (!ids.length && page === 1) throw new Error('page 1 shows no games');
                     // Past the last page, a site may show nothing or repeat a page.
                     if (ids.every((id) => seen.has(id))) {
@@ -454,6 +469,7 @@
                     games = games.filter((g) => g.id !== game.id);
                     picked.delete(game.id);
                 } catch (e) {
+                    log(`reveal failed for ${game.title} (${game.id}):`, e.message);
                     failed++;
                     failsInARow++;
                     errors.append(h('div', {},
