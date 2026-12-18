@@ -1,15 +1,15 @@
-# Handoff (2026-12-17)
+# Handoff (2026-12-18)
 
 ## Completed
-- 2.1.1: added `@icon` (Humble Bundle favicon via Google's favicon service).
-- Earlier: 2.1.0 "Scan all pages" button; 2.0 library panel that reveals all unrevealed keys and lists them to copy or save as CSV.
-- Added `TASKS.md` and `DECISIONS.md`; cold-start rule in `AGENTS.md`.
-- Files: `humble-auto-reveal.user.js`, `AGENTS.md`, `HANDOFF.md`, `TASKS.md`, `DECISIONS.md`.
+- 2.1.2: a run once reported no unrevealed keys and a retry worked. Probable cause: the panel counted before the library rows had loaded or hydrated. Opening the panel now waits up to 15 s for them.
+- Added console logging (`[humble-auto-reveal]` prefix): row/record counts when the panel opens, per scanned page, and each failed reveal.
+- Found from the user's console: in Firefox the automatic copy at the end of a run is denied (no recent click); the "click Copy list" fallback works.
+- Files: `humble-auto-reveal.user.js`, `TASKS.md`, `AGENTS.md`, `HANDOFF.md`.
 
 ## Current State
-- Version 2.1.1 is on `main`; no uncommitted changes. `node --check` passes.
-- Not tested: Firefox, and the automatic copy at the end of a real run.
-- No known bugs.
+- 2.1.2 pushed to `main`; working tree clean; `node --check` passes.
+- The root cause is unconfirmed (the user doesn't remember the panel's message); the fix was not tested on a fake page.
+- The user's page 1 still has 7 unrevealed keys (possibly kept as gifts on purpose).
 
 ## Next Step
-- No task is planned. If a Humble site change breaks the script, start with `rowRecord`, `parseState` and `revealButtons` in `humble-auto-reveal.user.js`.
+- If the bug recurs, ask for the `[humble-auto-reveal]` console lines and check `unrevealedIn`/`rowRecord` (open) or `revealOne`/`keyState` ("already revealed, skipped") in `humble-auto-reveal.user.js`.

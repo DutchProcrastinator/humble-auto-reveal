@@ -24,3 +24,5 @@ Single-file Tampermonkey userscript (`humble-auto-reveal.user.js`) for the Humbl
 - Results are saved in localStorage after each key, so an interrupted run loses nothing.
 - Copying tries `execCommand('copy')` first, then the clipboard API with a 2 s timeout (it can hang on a permission prompt), then selects the text for Ctrl+C.
 - Use in-panel confirmation, not `confirm()`, which some browsers suppress.
+- Opening the panel waits for library rows to be rendered and hydrated before counting; counting too early finds no keys.
+- Log diagnostics with `log()` (console prefix `[humble-auto-reveal]`); never log keys.
